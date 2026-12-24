@@ -27,6 +27,17 @@ func TestRedactHeadersProtectsSecrets(t *testing.T) {
 	}
 }
 
+func TestRedactJSONPaths(t *testing.T) {
+	input := `{"user":{"email":"ada@example.test","name":"Ada"},"items":[{"token":"secret"}]}`
+	output := RedactJSONPaths(input, []string{"user.email", "items.*.token"})
+	if strings.Contains(output, "ada@example.test") || strings.Contains(output, "secret") {
+		t.Fatalf("configured JSON paths were not redacted: %s", output)
+	}
+	if !strings.Contains(output, "Ada") || !strings.Contains(output, "REDACTED_JSON") {
+		t.Fatalf("redaction changed the wrong fields: %s", output)
+	}
+}
+
 func containsAny(value string, needles ...string) bool {
 	for _, needle := range needles {
 		if strings.Contains(value, needle) {
