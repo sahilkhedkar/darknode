@@ -12,9 +12,10 @@ import (
 )
 
 type Config struct {
-	SampleRate float64
-	Random     *rand.Rand
-	Transport  http.RoundTripper
+	SampleRate     float64
+	Random         *rand.Rand
+	Transport      http.RoundTripper
+	RedactJSONPath []string
 }
 
 type Proxy struct {
@@ -61,7 +62,7 @@ func (p *Proxy) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 			RequestHeaders:  requestHeaders,
 			ResponseStatus:  response.StatusCode,
 			ResponseHeaders: RedactHeaders(response.Header),
-			ResponseBody:    Redact(string(body)),
+			ResponseBody:    RedactJSONPaths(Redact(string(body)), p.config.RedactJSONPath),
 			DurationMS:      float64(time.Since(started).Microseconds()) / 1000,
 			CapturedAt:      started.UTC(),
 			SchemaVersion:   1,
