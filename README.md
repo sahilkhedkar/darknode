@@ -4,7 +4,7 @@ Traffic Replay Tool is a Go-based system that records safe HTTP traffic and comp
 
 ## Current status
 
-Phase 1 is in progress. The repository now contains a Go demo API, a Go capture proxy, redaction rules, a bounded asynchronous recorder, compressed file storage, and a Postgres schema.
+Phase 1 is in progress. The repository now contains a Go demo API, a Go capture proxy, redaction rules, a bounded asynchronous recorder, compressed file storage, optional Postgres metadata persistence, and capture metrics.
 
 ## Requirements
 
@@ -30,6 +30,16 @@ Send a safe read request through the proxy:
 ```bash
 curl http://127.0.0.1:8080/users/1
 find recordings -type f
+```
+
+For Postgres metadata persistence, add:
+
+```bash
+go run ./cmd/traffic-replay \
+  -upstream http://127.0.0.1:8000 \
+  -recordings ./recordings \
+  -postgres-dsn 'postgres://traffic_replay:traffic_replay_local_only@127.0.0.1:5432/traffic_replay?sslmode=disable' \
+  -redact-json-paths 'user.email,items.*.token'
 ```
 
 Run the full local stack:
