@@ -9,6 +9,7 @@ services:
       - "5432:5432"
     volumes:
       - postgres_data:/var/lib/postgresql/data
+      - ./migrations:/docker-entrypoint-initdb.d:ro
 
   demo-api:
     build:
@@ -26,13 +27,14 @@ services:
       context: .
       dockerfile: Dockerfile
       target: traffic-replay
-    command: ["-listen", ":8080", "-upstream", "http://demo-api:8000", "-recordings", "/recordings"]
+    command: ["-listen", ":8080", "-upstream", "http://demo-api:8000", "-recordings", "/recordings", "-postgres-dsn", "postgres://traffic_replay:traffic_replay_local_only@postgres:5432/traffic_replay?sslmode=disable", "-redact-json-paths", "user.email,items.*.token"]
     ports:
       - "8080:8080"
     volumes:
       - recordings:/recordings
     depends_on:
       - demo-api
+      - postgres
 
 volumes:
   postgres_data:
