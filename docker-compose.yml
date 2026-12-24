@@ -9,23 +9,31 @@ services:
       - "5432:5432"
     volumes:
       - postgres_data:/var/lib/postgresql/data
-    healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U traffic_replay -d traffic_replay"]
-      interval: 5s
-      timeout: 5s
-      retries: 10
 
   demo-api:
     build:
       context: .
-      dockerfile: Dockerfile.demo
+      dockerfile: Dockerfile
+      target: demo-api
     environment:
+      PORT: "8000"
       DEMO_BUG_MODE: ${DEMO_BUG_MODE:-none}
+    expose:
+      - "8000"
+
+  traffic-replay:
+    build:
+      context: .
+      dockerfile: Dockerfile
+      target: traffic-replay
+    command: ["-listen", ":8080", "-upstream", "http://demo-api:8000", "-recordings", "/recordings"]
     ports:
-      - "8000:8000"
+      - "8080:8080"
+    volumes:
+      - recordings:/recordings
     depends_on:
-      postgres:
-        condition: service_healthy
+      - demo-api
 
 volumes:
   postgres_data:
+  recordings:
