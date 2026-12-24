@@ -11,6 +11,7 @@ type Record struct {
 	ResponseStatus  int               `json:"response_status"`
 	ResponseHeaders map[string]string `json:"response_headers,omitempty"`
 	ResponseBody    string            `json:"response_body,omitempty"`
+	BodyRef         string            `json:"body_ref,omitempty"`
 	DurationMS      float64           `json:"duration_ms"`
 	CapturedAt      time.Time         `json:"captured_at"`
 	SchemaVersion   int               `json:"schema_version"`
