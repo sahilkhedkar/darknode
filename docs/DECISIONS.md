@@ -7,7 +7,7 @@
 
 ### Decision
 
-Use a small FastAPI service with environment-controlled intentional bugs as the first validation target.
+Use a small Go HTTP service with environment-controlled intentional bugs as the first validation target.
 
 ### Why
 
@@ -26,7 +26,14 @@ The project needs a repeatable target for capture, replay, diffing, noise filter
 
 The initial scaffold supports read-only GET workflows. Write replay requires stronger database snapshot and side-effect isolation guarantees, so it remains behind the Phase 7 decision gate.
 
-## ADR-003 — Position V1 around safe release feedback, not load testing
+## ADR-003 — Use Go for the complete core implementation
+
+**Date:** 2026-12-25  
+**Status:** Accepted
+
+The capture proxy, recorder, storage adapters, replay engine, diff engine, CLI, and dashboard API will be implemented in Go. The proxy architecture keeps the core framework-neutral and avoids maintaining separate language-specific implementations as the product expands.
+
+## ADR-004 — Position V1 around safe release feedback, not load testing
 
 **Date:** 2026-12-24  
 **Status:** Accepted for validation

@@ -21,7 +21,7 @@ Small backend teams ship frequently but often have too little test coverage to k
 
 ### V1 user journey
 
-1. Add a small FastAPI middleware package.
+1. Put the Go capture proxy in front of the API.
 2. Run the application and collect a redacted recording of read-only HTTP traffic.
 3. Start the old and candidate versions in isolated environments.
 4. Replay the same requests against both versions.
@@ -32,12 +32,12 @@ Small backend teams ship frequently but often have too little test coverage to k
 ### V1 in scope
 
 - HTTP JSON APIs.
-- FastAPI/ASGI capture middleware.
+- Go HTTP capture proxy for HTTP services.
 - `GET` requests only.
 - Sampling and background persistence.
 - Redaction before data reaches durable storage.
 - Postgres metadata and compressed request/response bodies.
-- Async replay using Python and `httpx`.
+- Concurrent replay using Go and `net/http`.
 - Docker Compose execution and outbound-network blocking.
 - JSON-aware response diffing.
 - Automatic noise filtering based on two baseline replays.
@@ -64,7 +64,7 @@ Small backend teams ship frequently but often have too little test coverage to k
 
 The project should not call itself V1-ready until all of these are true:
 
-- A new FastAPI project can install and configure capture in under 15 minutes.
+- A new HTTP API project can install and configure the Go proxy in under 15 minutes.
 - 1,000 requests can be recorded from the demo application.
 - One command replays a recording against old and candidate versions.
 - Deliberately planted regressions are detected.
@@ -79,8 +79,8 @@ The project should not call itself V1-ready until all of these are true:
 ## 4. Proposed system architecture
 
 ```text
-FastAPI app
-  -> capture middleware
+HTTP API
+  -> Go capture proxy
      -> request filter (GET, allowlist, sampling)
      -> in-process redaction
      -> bounded background queue
@@ -104,10 +104,10 @@ Recording + old image + candidate image
 
 | Component | Responsibility | First implementation |
 |---|---|---|
-| `capture` | Intercept eligible requests without blocking response delivery | FastAPI/ASGI middleware |
+| `capture` | Intercept eligible requests without blocking response delivery | Go reverse proxy |
 | `redaction` | Remove or replace sensitive values before persistence | Deterministic rules + custom paths |
 | `recording-store` | Save searchable metadata and compressed payloads | Postgres + local compressed files |
-| `replayer` | Reconstruct safe GET requests and collect responses | Async `httpx` |
+| `replayer` | Reconstruct safe GET requests and collect responses | Go `net/http` |
 | `isolation` | Make replay unable to reach real external services | Docker Compose network policy + mocks |
 | `noise` | Identify fields that vary between identical baseline runs | Path-level volatility detector |
 | `diff` | Compare stable response behavior | JSON structural diff + status/latency checks |
@@ -118,7 +118,10 @@ Recording + old image + candidate image
 
 ```text
 traffic-replay/
-├── pyproject.toml
+├── go.mod
+├── cmd/
+├── internal/
+├── migrations/
 ├── README.md
 ├── LICENSE
 ├── docker-compose.yml
@@ -263,7 +266,7 @@ Each block ends in a demoable artifact. The effort budget assumes 15–20 hours/
 | Phase | Weeks | Focus | Primary outcome |
 |---|---:|---|---|
 | Phase 0 | 1–2 | Discovery and validation | Confirm the problem and define the first usable workflow |
-| Phase 1 | 3–4 | Capture and storage | Reliably record redacted FastAPI GET traffic |
+| Phase 1 | 3–4 | Capture and storage | Reliably record redacted HTTP GET traffic through the Go proxy |
 | Phase 2 | 5–6 | Replay infrastructure | Replay recordings safely against old and candidate versions |
 | Phase 3 | 7–9 | Diffing and noise filtering | Identify real behavior changes without timestamp/ID noise |
 | Phase 4 | 10–11 | Privacy and retention | Make recording safe enough for real trial projects |
@@ -291,7 +294,7 @@ Do not begin the next phase if the current phase still has a release-blocking sa
 
 - Run GoReplay and Diffy against a sample app.
 - Interview 10 developers or small teams using the questions from the PDF.
-- Build the demo FastAPI app with Postgres.
+- Build the demo Go HTTP app with Postgres.
 - Write five deliberate bugs and define expected detection behavior.
 - State the product gap in one sentence.
 
@@ -314,7 +317,7 @@ Do not begin the next phase if the current phase still has a release-blocking sa
 
 **Outcomes**
 
-- ASGI middleware captures eligible GET requests.
+- Go reverse proxy captures eligible GET requests.
 - Sampling, allow/deny filters, bounded queue, and fail-open behavior work.
 - Redaction is applied before persistence.
 - Metadata and compressed bodies are retrievable.
@@ -495,7 +498,7 @@ The PDF includes write requests here, but this is the first scope item to defer.
 - Planted bugs caught: at least 90% where traffic reaches them.
 - False alarms: under 2% of requests in the agreed validation set.
 - Capture overhead: under 5 ms p95 in the benchmark setup.
-- Setup: under 15 minutes for a new FastAPI project.
+- Setup: under 15 minutes for a new HTTP API project.
 
 ### Week 20 — Public release
 
@@ -517,8 +520,8 @@ The PDF includes write requests here, but this is the first scope item to defer.
 
 ### Must have before first end-to-end demo
 
-- [ ] Create Python package and CI skeleton.
-- [ ] Create demo FastAPI app with deterministic seed data.
+- [ ] Create Go module and CI skeleton.
+- [ ] Create demo Go HTTP app with deterministic seed data.
 - [ ] Add five deliberate bugs with a bug manifest.
 - [ ] Add Postgres Compose service and migrations.
 - [ ] Implement capture middleware for GET requests.
@@ -562,7 +565,7 @@ The PDF includes write requests here, but this is the first scope item to defer.
 
 ### Integration tests
 
-- FastAPI middleware to Postgres/files.
+- Go proxy to Postgres/files.
 - Old/candidate Compose replay.
 - Mocked external dependency behavior.
 - GitHub report generation.
@@ -608,13 +611,13 @@ Track these every week: hours spent, end-to-end demo status, open release blocke
 
 ### Day 1 — Repository and baseline
 
-- Initialize the repository and Python package.
+- Initialize the repository and Go module.
 - Add formatting, linting, type checking, and test commands.
 - Add a minimal README with the product promise and V1 boundaries.
 
 ### Day 2 — Demo application
 
-- Add a FastAPI app with Postgres.
+- Add a Go HTTP app with Postgres.
 - Add deterministic seed data and `/health`.
 - Add five bugs: changed status, missing field, changed type/value, latency regression, and a timestamp-only change.
 
@@ -625,7 +628,7 @@ Track these every week: hours spent, end-to-end demo status, open release blocke
 
 ### Day 4 — Capture design spike
 
-- Implement a no-op ASGI middleware that measures request timing.
+- Implement a Go reverse proxy that measures request timing.
 - Decide the capture event schema and queue behavior.
 - Write the first redaction tests before persistence exists.
 

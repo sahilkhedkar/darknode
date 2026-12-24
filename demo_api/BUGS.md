@@ -1,6 +1,6 @@
 # Demo regression manifest
 
-Set `DEMO_BUG_MODE` before starting the app to activate one intentional behavior change. The baseline uses `DEMO_BUG_MODE=none`.
+Set `DEMO_BUG_MODE` before starting the Go demo API to activate one intentional behavior change. The baseline uses `DEMO_BUG_MODE=none`.
 
 | ID | Mode | Request | Expected difference |
 |---|---|---|---|

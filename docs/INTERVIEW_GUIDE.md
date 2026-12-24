@@ -10,7 +10,7 @@ Prefer teams that:
 
 - Maintain a backend API.
 - Deploy at least monthly.
-- Use Python/FastAPI, or a comparable HTTP JSON stack.
+- Use a Go HTTP service, or a comparable HTTP JSON stack.
 - Have fewer than roughly 20 backend engineers.
 - Can describe a recent release regression or near miss.
 

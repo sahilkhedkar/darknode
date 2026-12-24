@@ -11,7 +11,7 @@ Confirm that a small backend team needs a simpler way to compare real API behavi
 
 ### 1. Demo application
 
-The repository now contains a local FastAPI service with:
+The repository now contains a local Go HTTP service with:
 
 - `/health` for a basic smoke check.
 - `/users/{user_id}` and `/users` for stable JSON responses.
@@ -31,7 +31,7 @@ Observed friction relevant to this project:
 
 - Capture commonly happens at a network interface or after TLS termination, which adds infrastructure and privilege requirements.
 - Captures are lower-level artifacts and need filtering, rewriting, masking, and environment preparation.
-- The workflow is powerful for traffic realism and load/shadow replay, but it does not center a FastAPI middleware setup or a pull-request-friendly behavioral report.
+- The workflow is powerful for traffic realism and load/shadow replay, but it does not center a simple Go proxy setup or a pull-request-friendly behavioral report.
 
 #### Diffy
 
@@ -40,12 +40,12 @@ Diffy is closest to the behavior-comparison part of the proposed product. Its do
 Observed opportunity:
 
 - The three-instance comparison model validates the planned baseline-A/baseline-B approach.
-- The product can be narrower and easier to adopt for FastAPI teams by starting with middleware capture, redaction by default, Docker Compose, and a focused CLI/GitHub report.
+- The product can be narrower and easier to adopt for HTTP API teams by starting with proxy capture, redaction by default, Docker Compose, and a focused CLI/GitHub report.
 - The project should not compete on generic high-volume traffic replay; its initial wedge is safe setup plus actionable release feedback.
 
 ### 3. Product gap statement
 
-> For small FastAPI teams, Traffic Replay Tool turns a redacted sample of real GET traffic into a safe, pull-request-ready old-versus-new behavior report, with automatic noise filtering and minimal setup.
+> For small backend teams, Traffic Replay Tool turns a redacted sample of real GET traffic into a safe, pull-request-ready old-versus-new behavior report, with automatic noise filtering and minimal setup.
 
 This is a hypothesis, not a market-proven conclusion, until the interviews are completed.
 
@@ -74,7 +74,7 @@ The interview form is in [`docs/INTERVIEW_GUIDE.md`](INTERVIEW_GUIDE.md). Record
 Passed:
 
 - Repository scaffold exists.
-- Demo FastAPI service exists.
+- Demo Go HTTP service exists.
 - Postgres Compose configuration exists.
 - Five reproducible bug fixtures exist.
 - Noise fixture exists.

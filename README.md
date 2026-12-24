@@ -1,45 +1,66 @@
 # Traffic Replay Tool
 
-Traffic Replay Tool records redacted HTTP traffic and compares how an old and candidate version of an API respond to the same requests.
+Traffic Replay Tool is a Go-based system that records safe HTTP traffic and compares an old API version with a candidate version before release.
 
 ## Current status
 
-Phase 0 is in progress. This repository currently contains the project scaffold and a demo FastAPI application with deterministic regression fixtures. Capture, replay, diffing, and CI integration will be added in later phases.
+Phase 1 is in progress. The repository now contains a Go demo API, a Go capture proxy, redaction rules, a bounded asynchronous recorder, compressed file storage, and a Postgres schema.
 
 ## Requirements
 
-- Python 3.11+
-- Docker and Docker Compose (for the Postgres-backed demo)
+- Go 1.27+
+- Docker and Docker Compose
 
-## Run the demo API
+## Run locally
+
+Run the demo API:
 
 ```bash
-python -m venv .venv
-source .venv/bin/activate
-pip install -e '.[dev]'
-uvicorn demo_api.main:app --reload
+go run ./cmd/demo-api
 ```
 
-Then open `http://127.0.0.1:8000/docs` or try:
+Run the capture proxy in another terminal:
 
 ```bash
-curl http://127.0.0.1:8000/health
-curl http://127.0.0.1:8000/users/1
+go run ./cmd/traffic-replay -listen :8080 -upstream http://127.0.0.1:8000 -recordings ./recordings
 ```
 
-## Run tests
+Send a safe read request through the proxy:
 
 ```bash
-pytest
-ruff check .
+curl http://127.0.0.1:8080/users/1
+find recordings -type f
+```
+
+Run the full local stack:
+
+```bash
+docker compose up --build
+```
+
+The demo API is available through the capture proxy at `http://127.0.0.1:8080`.
+
+Activate a deliberate candidate bug with:
+
+```bash
+DEMO_BUG_MODE=missing-field docker compose up --build
+```
+
+## Test and format
+
+```bash
+gofmt -w cmd internal
+go test ./...
+go vet ./...
 ```
 
 ## Project documents
 
 - [Project roadmap](PROJECT_ROADMAP.md)
-- [Phase 0 decision log](docs/DECISIONS.md)
+- [Phase 0 report](docs/PHASE_0_REPORT.md)
 - [Demo bug manifest](demo_api/BUGS.md)
+- [Database schema](migrations/001_initial.sql)
 
 ## Safety boundary
 
-The first release supports only read-only `GET` traffic. Replay must use isolated local services with outbound network access disabled by default. No production traffic or secrets should be connected to this repository.
+V1 captures only `GET` requests. Redaction occurs before a record is submitted to the storage queue. Replay infrastructure will use isolated local services with outbound network access disabled by default. Do not connect production traffic until the privacy and isolation tests are complete.
