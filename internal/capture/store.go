@@ -6,8 +6,11 @@ import (
 	"database/sql"
 	"encoding/json"
 	"fmt"
+	"io"
 	"os"
 	"path/filepath"
+	"sort"
+	"strings"
 	"time"
 )
 
@@ -66,6 +69,65 @@ func (s *FileStore) Save(record Record) error {
 
 func (s *FileStore) BodyRef(recordID string) string {
 	return filepath.Join(recordID, "response.json.gz")
+}
+
+func (s *FileStore) LoadAll() ([]Record, error) {
+	entries, err := os.ReadDir(s.root)
+	if err != nil {
+		return nil, err
+	}
+	records := make([]Record, 0, len(entries))
+	for _, entry := range entries {
+		if !entry.IsDir() {
+			continue
+		}
+		metadataPath := filepath.Join(s.root, entry.Name(), "metadata.json")
+		metadata, err := os.ReadFile(metadataPath)
+		if err != nil {
+			return nil, fmt.Errorf("read recording %s: %w", entry.Name(), err)
+		}
+		var record Record
+		if err := json.Unmarshal(metadata, &record); err != nil {
+			return nil, fmt.Errorf("decode recording %s: %w", entry.Name(), err)
+		}
+		if record.ID == "" || record.Method == "" || record.Path == "" {
+			return nil, fmt.Errorf("recording %s has incomplete metadata", entry.Name())
+		}
+		if record.BodyRef == "" {
+			record.BodyRef = s.BodyRef(record.ID)
+		}
+		records = append(records, record)
+	}
+	sort.Slice(records, func(i, j int) bool { return records[i].CapturedAt.Before(records[j].CapturedAt) })
+	return records, nil
+}
+
+func (s *FileStore) LoadBody(record Record) (string, error) {
+	cleanRef := filepath.Clean(record.BodyRef)
+	fullPath := filepath.Join(s.root, cleanRef)
+	rootPath, err := filepath.Abs(s.root)
+	if err != nil {
+		return "", err
+	}
+	bodyPath, err := filepath.Abs(fullPath)
+	if err != nil {
+		return "", err
+	}
+	if bodyPath != rootPath && !strings.HasPrefix(bodyPath, rootPath+string(os.PathSeparator)) {
+		return "", fmt.Errorf("body reference escapes recording root")
+	}
+	file, err := os.Open(bodyPath)
+	if err != nil {
+		return "", err
+	}
+	defer file.Close()
+	reader, err := gzip.NewReader(file)
+	if err != nil {
+		return "", err
+	}
+	defer reader.Close()
+	body, err := io.ReadAll(reader)
+	return string(body), err
 }
 
 type PostgresStore struct {
