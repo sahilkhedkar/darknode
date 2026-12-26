@@ -18,6 +18,14 @@ import (
 )
 
 func main() {
+	if len(os.Args) > 1 && os.Args[1] == "replay" {
+		runReplay(os.Args[2:])
+		return
+	}
+	runProxy()
+}
+
+func runProxy() {
 	listen := flag.String("listen", ":8080", "proxy listen address")
 	upstream := flag.String("upstream", "http://demo-api:8000", "upstream API URL")
 	recordings := flag.String("recordings", "./recordings", "recording directory")
