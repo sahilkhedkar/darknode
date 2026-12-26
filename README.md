@@ -70,7 +70,32 @@ go vet ./...
 - [Phase 0 report](docs/PHASE_0_REPORT.md)
 - [Demo bug manifest](demo_api/BUGS.md)
 - [Database schema](migrations/001_initial.sql)
+- [Phase 2 report](docs/PHASE_2_REPORT.md)
 
 ## Safety boundary
 
 V1 captures only `GET` requests. Redaction occurs before a record is submitted to the storage queue. Replay infrastructure will use isolated local services with outbound network access disabled by default. Do not connect production traffic until the privacy and isolation tests are complete.
+
+## Replay a recording
+
+Start isolated old and candidate demo services:
+
+```bash
+docker compose -f docker-compose.replay.yml up --build -d
+```
+
+Replay the local recordings with one command:
+
+```bash
+go run ./cmd/traffic-replay replay \
+  -recordings ./recordings \
+  -old http://127.0.0.1:8101 \
+  -candidate http://127.0.0.1:8102 \
+  -output replay-report.json
+```
+
+The report classifies each request as `same`, `different`, or `replay-error`. Stop the replay services with:
+
+```bash
+docker compose -f docker-compose.replay.yml down
+```
