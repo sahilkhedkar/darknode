@@ -130,6 +130,38 @@ func (s *FileStore) LoadBody(record Record) (string, error) {
 	return string(body), err
 }
 
+func (s *FileStore) DeleteOlderThan(cutoff time.Time, dryRun bool) (int, error) {
+	entries, err := os.ReadDir(s.root)
+	if err != nil {
+		return 0, err
+	}
+	deleted := 0
+	for _, entry := range entries {
+		if !entry.IsDir() {
+			continue
+		}
+		metadataPath := filepath.Join(s.root, entry.Name(), "metadata.json")
+		metadata, err := os.ReadFile(metadataPath)
+		if err != nil {
+			return deleted, fmt.Errorf("read recording %s: %w", entry.Name(), err)
+		}
+		var record Record
+		if err := json.Unmarshal(metadata, &record); err != nil {
+			return deleted, fmt.Errorf("decode recording %s: %w", entry.Name(), err)
+		}
+		if record.CapturedAt.IsZero() || !record.CapturedAt.Before(cutoff) {
+			continue
+		}
+		deleted++
+		if !dryRun {
+			if err := os.RemoveAll(filepath.Join(s.root, entry.Name())); err != nil {
+				return deleted, err
+			}
+		}
+	}
+	return deleted, nil
+}
+
 type PostgresStore struct {
 	db *sql.DB
 }
@@ -168,6 +200,20 @@ func (s *PostgresStore) Save(record Record) error {
 }
 
 func (s *PostgresStore) Close() error { return s.db.Close() }
+
+func (s *PostgresStore) DeleteBefore(ctx context.Context, cutoff time.Time, dryRun bool) (int, error) {
+	if dryRun {
+		var count int
+		err := s.db.QueryRowContext(ctx, "SELECT count(*) FROM recordings WHERE captured_at < $1", cutoff).Scan(&count)
+		return count, err
+	}
+	result, err := s.db.ExecContext(ctx, "DELETE FROM recordings WHERE captured_at < $1", cutoff)
+	if err != nil {
+		return 0, err
+	}
+	count, err := result.RowsAffected()
+	return int(count), err
+}
 
 type MultiStore struct {
 	file     *FileStore
