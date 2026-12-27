@@ -16,6 +16,7 @@ type Config struct {
 	Random         *rand.Rand
 	Transport      http.RoundTripper
 	RedactJSONPath []string
+	MaxBodyBytes   int
 }
 
 type Proxy struct {
@@ -33,6 +34,9 @@ func NewProxy(target *url.URL, recorder *Recorder, config Config) *Proxy {
 	}
 	if config.Random == nil {
 		config.Random = rand.New(rand.NewSource(time.Now().UnixNano()))
+	}
+	if config.MaxBodyBytes <= 0 {
+		config.MaxBodyBytes = 1 << 20
 	}
 	return &Proxy{target: target, recorder: recorder, config: config}
 }
@@ -54,6 +58,12 @@ func (p *Proxy) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		}
 		_ = response.Body.Close()
 		response.Body = io.NopCloser(bytes.NewReader(body))
+		bodyText := string(body)
+		bodyTruncated := false
+		if len(body) > p.config.MaxBodyBytes {
+			bodyText = "[REDACTED_BODY_TOO_LARGE]"
+			bodyTruncated = true
+		}
 		captured := Record{
 			ID:              p.recorder.NextID(started),
 			Method:          r.Method,
@@ -62,7 +72,8 @@ func (p *Proxy) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 			RequestHeaders:  requestHeaders,
 			ResponseStatus:  response.StatusCode,
 			ResponseHeaders: RedactHeaders(response.Header),
-			ResponseBody:    RedactJSONPaths(Redact(string(body)), p.config.RedactJSONPath),
+			ResponseBody:    RedactJSONPaths(Redact(bodyText), p.config.RedactJSONPath),
+			BodyTruncated:   bodyTruncated,
 			DurationMS:      float64(time.Since(started).Microseconds()) / 1000,
 			CapturedAt:      started.UTC(),
 			SchemaVersion:   1,
