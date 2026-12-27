@@ -22,6 +22,14 @@ func main() {
 		runReplay(os.Args[2:])
 		return
 	}
+	if len(os.Args) > 1 && os.Args[1] == "cleanup" {
+		runCleanup(os.Args[2:])
+		return
+	}
+	if len(os.Args) > 1 && os.Args[1] == "redact-preview" {
+		runRedactPreview(os.Args[2:])
+		return
+	}
 	runProxy()
 }
 
@@ -32,6 +40,7 @@ func runProxy() {
 	sampleRate := flag.Float64("sample-rate", 1, "fraction of eligible requests to record")
 	postgresDSN := flag.String("postgres-dsn", "", "optional Postgres DSN for recording metadata")
 	jsonPaths := flag.String("redact-json-paths", "", "comma-separated JSON paths to redact")
+	maxBodyBytes := flag.Int("max-body-bytes", 1<<20, "maximum response body bytes to persist")
 	flag.Parse()
 
 	target, err := url.Parse(*upstream)
@@ -53,7 +62,7 @@ func runProxy() {
 	recorder := capture.NewRecorder(capture.NewMultiStore(store, metadata), 1024)
 	defer recorder.Close()
 
-	proxy := capture.NewProxy(target, recorder, capture.Config{SampleRate: *sampleRate, RedactJSONPath: splitPaths(*jsonPaths)})
+	proxy := capture.NewProxy(target, recorder, capture.Config{SampleRate: *sampleRate, RedactJSONPath: splitPaths(*jsonPaths), MaxBodyBytes: *maxBodyBytes})
 	log.Printf("capture proxy listening on %s, forwarding to %s", *listen, target)
 	mux := http.NewServeMux()
 	mux.HandleFunc("/metrics", func(w http.ResponseWriter, _ *http.Request) {
