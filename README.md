@@ -71,6 +71,7 @@ go vet ./...
 - [Demo bug manifest](demo_api/BUGS.md)
 - [Database schema](migrations/001_initial.sql)
 - [Phase 2 report](docs/PHASE_2_REPORT.md)
+- [Phase 3 report](docs/PHASE_3_REPORT.md)
 
 ## Safety boundary
 
