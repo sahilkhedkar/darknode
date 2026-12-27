@@ -72,6 +72,7 @@ go vet ./...
 - [Database schema](migrations/001_initial.sql)
 - [Phase 2 report](docs/PHASE_2_REPORT.md)
 - [Phase 3 report](docs/PHASE_3_REPORT.md)
+- [Phase 4 report](docs/PHASE_4_REPORT.md)
 
 ## Safety boundary
 
