@@ -22,6 +22,7 @@ func runReplay(args []string) {
 	output := flags.String("output", "", "optional JSON output file")
 	concurrency := flags.Int("concurrency", 4, "maximum concurrent requests")
 	timeout := flags.Duration("timeout", 10*time.Second, "per-request timeout")
+	latencyThreshold := flags.Float64("latency-threshold-ms", 50, "candidate latency increase required to report a regression")
 	flags.Parse(args)
 
 	if *oldURL == "" || *candidateURL == "" {
@@ -52,7 +53,7 @@ func runReplay(args []string) {
 	if err != nil {
 		log.Fatal(err)
 	}
-	results := runner.Run(context.Background(), records)
+	results := runner.RunWithNoise(context.Background(), records, *latencyThreshold)
 	replay.SortResults(results)
 	same, different, errors := replay.Summary(results)
 	resultSet := struct {
