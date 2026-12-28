@@ -12,6 +12,7 @@ import (
 
 	"github.com/sahilkhedkar/darknode/internal/capture"
 	"github.com/sahilkhedkar/darknode/internal/replay"
+	"github.com/sahilkhedkar/darknode/internal/reporting"
 )
 
 func runReplay(args []string) {
@@ -20,9 +21,11 @@ func runReplay(args []string) {
 	oldURL := flags.String("old", "", "old version base URL")
 	candidateURL := flags.String("candidate", "", "candidate version base URL")
 	output := flags.String("output", "", "optional JSON output file")
+	format := flags.String("format", "json", "report format: json, markdown, or text")
 	concurrency := flags.Int("concurrency", 4, "maximum concurrent requests")
 	timeout := flags.Duration("timeout", 10*time.Second, "per-request timeout")
 	latencyThreshold := flags.Float64("latency-threshold-ms", 50, "candidate latency increase required to report a regression")
+	failOnDifference := flags.Bool("fail-on-difference", false, "exit with status 2 when differences or replay errors are found")
 	flags.Parse(args)
 
 	if *oldURL == "" || *candidateURL == "" {
@@ -56,16 +59,18 @@ func runReplay(args []string) {
 	results := runner.RunWithNoise(context.Background(), records, *latencyThreshold)
 	replay.SortResults(results)
 	same, different, errors := replay.Summary(results)
+	findings := reporting.Group(results)
 	resultSet := struct {
-		GeneratedAt  time.Time       `json:"generated_at"`
-		OldURL       string          `json:"old_url"`
-		CandidateURL string          `json:"candidate_url"`
-		Total        int             `json:"total"`
-		Same         int             `json:"same"`
-		Different    int             `json:"different"`
-		Errors       int             `json:"errors"`
-		Results      []replay.Result `json:"results"`
-	}{time.Now().UTC(), *oldURL, *candidateURL, len(results), same, different, errors, results}
+		GeneratedAt  time.Time           `json:"generated_at"`
+		OldURL       string              `json:"old_url"`
+		CandidateURL string              `json:"candidate_url"`
+		Total        int                 `json:"total"`
+		Same         int                 `json:"same"`
+		Different    int                 `json:"different"`
+		Errors       int                 `json:"errors"`
+		Results      []replay.Result     `json:"results"`
+		Findings     []reporting.Finding `json:"findings"`
+	}{time.Now().UTC(), *oldURL, *candidateURL, len(results), same, different, errors, results, findings}
 
 	var destination *os.File
 	if *output != "" {
@@ -77,10 +82,30 @@ func runReplay(args []string) {
 	} else {
 		destination = os.Stdout
 	}
-	encoder := json.NewEncoder(destination)
-	encoder.SetIndent("", "  ")
-	if err := encoder.Encode(resultSet); err != nil {
-		log.Fatalf("write replay report: %v", err)
+	switch *format {
+	case "json":
+		encoder := json.NewEncoder(destination)
+		encoder.SetIndent("", "  ")
+		if err := encoder.Encode(resultSet); err != nil {
+			log.Fatalf("write replay report: %v", err)
+		}
+	case "markdown":
+		if _, err := fmt.Fprint(destination, reporting.Markdown(len(results), same, different, errors, findings)); err != nil {
+			log.Fatalf("write markdown report: %v", err)
+		}
+	case "text":
+		fmt.Fprintf(destination, "replayed=%d same=%d different=%d errors=%d findings=%d\n", len(results), same, different, errors, len(findings))
+		for _, finding := range findings {
+			fmt.Fprintf(destination, "%s: %s %s (%d requests)\n", finding.ID, finding.Path, finding.Key, finding.Count)
+		}
+	default:
+		log.Fatalf("unsupported report format %q", *format)
 	}
 	fmt.Fprintf(os.Stderr, "replayed=%d same=%d different=%d errors=%d\n", len(results), same, different, errors)
+	if *failOnDifference && (different > 0 || errors > 0) {
+		if *output != "" {
+			_ = destination.Close()
+		}
+		os.Exit(2)
+	}
 }
