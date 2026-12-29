@@ -21,6 +21,7 @@ type Config struct {
 	Concurrency  int
 	Timeout      time.Duration
 	Transport    http.RoundTripper
+	MaxBodyBytes int
 }
 
 type Result struct {
@@ -57,6 +58,9 @@ func NewRunner(config Config) (*Runner, error) {
 	if config.Timeout <= 0 {
 		config.Timeout = 10 * time.Second
 	}
+	if config.MaxBodyBytes <= 0 {
+		config.MaxBodyBytes = 4 << 20
+	}
 	return &Runner{config: config}, nil
 }
 
@@ -81,7 +85,13 @@ func (r *Runner) Run(ctx context.Context, records []capture.Record) []Result {
 		}()
 	}
 	for i := range records {
-		jobs <- i
+		select {
+		case jobs <- i:
+		case <-ctx.Done():
+			close(jobs)
+			wait.Wait()
+			return results
+		}
 	}
 	close(jobs)
 	wait.Wait()
@@ -109,7 +119,13 @@ func (r *Runner) RunWithNoise(ctx context.Context, records []capture.Record, lat
 		}()
 	}
 	for i := range records {
-		jobs <- i
+		select {
+		case jobs <- i:
+		case <-ctx.Done():
+			close(jobs)
+			wait.Wait()
+			return results
+		}
 	}
 	close(jobs)
 	wait.Wait()
@@ -226,9 +242,12 @@ func (r *Runner) request(parent context.Context, base *url.URL, record capture.R
 		return response{}, err
 	}
 	defer result.Body.Close()
-	body, err := io.ReadAll(result.Body)
+	body, err := io.ReadAll(io.LimitReader(result.Body, int64(r.config.MaxBodyBytes)+1))
 	if err != nil {
 		return response{}, err
+	}
+	if len(body) > r.config.MaxBodyBytes {
+		return response{}, fmt.Errorf("response body exceeds max size of %d bytes", r.config.MaxBodyBytes)
 	}
 	return response{status: result.StatusCode, body: string(body), durationMS: float64(time.Since(started).Microseconds()) / 1000}, nil
 }
