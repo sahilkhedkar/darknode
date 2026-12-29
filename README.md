@@ -4,7 +4,7 @@ Traffic Replay Tool is a Go-based system that records safe HTTP traffic and comp
 
 ## Current status
 
-Phase 6 is in progress. The repository contains the Go capture, replay, diff, privacy, reporting, and GitHub Actions integration layers.
+Phase 7 is complete. The repository contains the Go capture, replay, diff, privacy, reporting, CI, and reliability layers.
 
 ## Requirements
 
@@ -74,6 +74,10 @@ go vet ./...
 - [Phase 3 report](docs/PHASE_3_REPORT.md)
 - [Phase 4 report](docs/PHASE_4_REPORT.md)
 - [Phase 5 report](docs/PHASE_5_REPORT.md)
+- [Phase 6 report](docs/PHASE_6_REPORT.md)
+- [Phase 7 report](docs/PHASE_7_REPORT.md)
+- [Phase 8 report](docs/PHASE_8_REPORT.md)
+- [Trial checklist](docs/TRIAL_CHECKLIST.md)
 - [GitHub Action guide](docs/GITHUB_ACTION.md)
 
 ## Safety boundary
