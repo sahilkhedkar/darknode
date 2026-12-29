@@ -25,6 +25,7 @@ func runReplay(args []string) {
 	concurrency := flags.Int("concurrency", 4, "maximum concurrent requests")
 	timeout := flags.Duration("timeout", 10*time.Second, "per-request timeout")
 	latencyThreshold := flags.Float64("latency-threshold-ms", 50, "candidate latency increase required to report a regression")
+	maxBodyBytes := flags.Int("max-response-bytes", 4<<20, "maximum response body bytes to compare")
 	failOnDifference := flags.Bool("fail-on-difference", false, "exit with status 2 when differences or replay errors are found")
 	flags.Parse(args)
 
@@ -52,6 +53,7 @@ func runReplay(args []string) {
 		CandidateURL: candidateTarget,
 		Concurrency:  *concurrency,
 		Timeout:      *timeout,
+		MaxBodyBytes: *maxBodyBytes,
 	})
 	if err != nil {
 		log.Fatal(err)
