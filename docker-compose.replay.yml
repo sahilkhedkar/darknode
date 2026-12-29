@@ -9,6 +9,9 @@ services:
       DEMO_BUG_MODE: none
     ports:
       - "8101:8000"
+    read_only: true
+    cap_drop: ["ALL"]
+    security_opt: ["no-new-privileges:true"]
 
   candidate-api:
     build:
@@ -20,6 +23,9 @@ services:
       DEMO_BUG_MODE: ${DEMO_BUG_MODE:-missing-field}
     ports:
       - "8102:8000"
+    read_only: true
+    cap_drop: ["ALL"]
+    security_opt: ["no-new-privileges:true"]
 
 networks:
   default:
